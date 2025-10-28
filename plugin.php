@@ -78,7 +78,7 @@ class Djebel_Plugin_Mailer
 
         try {
             // Apply filter to modify parameters before validation
-            $ctx = ['plugin_id' => $this->plugin_id];
+            $ctx = [ 'plugin_id' => $this->plugin_id, ];
             $params = Dj_App_Hooks::applyFilter('app.plugins.mailer.mail_params', $params, $ctx);
 
             // Validate required parameters after filter
@@ -111,6 +111,7 @@ class Djebel_Plugin_Mailer
 
             if ($is_html) {
                 $this->mailer->Body = $params['body'];
+
                 // Generate plain text version from HTML
                 $this->mailer->AltBody = strip_tags($params['body']);
             } else {
@@ -120,6 +121,7 @@ class Djebel_Plugin_Mailer
             // Add attachments if provided
             if (!empty($params['attachments']) && is_array($params['attachments'])) {
                 foreach ($params['attachments'] as $attachment) {
+
                     if (file_exists($attachment)) {
                         $this->mailer->addAttachment($attachment);
                     }
@@ -140,7 +142,7 @@ class Djebel_Plugin_Mailer
             $res_obj->msg = 'Email sent successfully';
 
             // Fire after send action (success)
-            $after_ctx = ['success' => true, 'params' => $params];
+            $after_ctx = [ 'success' => true, 'params' => $params, ];
             Dj_App_Hooks::doAction('app.plugins.mailer.after_send', $res_obj, $after_ctx);
 
         } catch (Exception $e) {
@@ -148,7 +150,7 @@ class Djebel_Plugin_Mailer
             $res_obj->msg = $e->getMessage();
 
             // Fire after send action (error)
-            $after_ctx = ['success' => false, 'params' => $params, 'error' => $e->getMessage()];
+            $after_ctx = [ 'success' => false, 'params' => $params, 'error' => $e->getMessage(), ];
             Dj_App_Hooks::doAction('app.plugins.mailer.after_send', $res_obj, $after_ctx);
         }
 
@@ -168,8 +170,8 @@ class Djebel_Plugin_Mailer
         // Get configuration from app settings
         $options_obj = Dj_App_Options::getInstance();
 
-        // Build configuration array with defaults
-        $config = [
+        // Step 1: Set defaults
+        $defaults = [
             'phpmailer_dir' => __DIR__ . '/shared/phpmailer-6.9.1',
             'smtp_host' => '',
             'smtp_port' => 25,
@@ -179,8 +181,8 @@ class Djebel_Plugin_Mailer
             'smtp_secure' => '',
             'smtp_debug' => 0,
             'charset' => 'UTF-8',
-            'default_from' => '',
-            'default_from_name' => '',
+            'from_email' => '',
+            'from_name' => '',
             'dkim_domain' => '',
             'dkim_selector' => '',
             'dkim_private_key' => '',
@@ -189,36 +191,17 @@ class Djebel_Plugin_Mailer
             'dkim_identity' => '',
         ];
 
-        // Apply filter to modify defaults before reading from app.ini
-        // This allows complete config override via filter
-        $ctx = ['plugin_id' => $this->plugin_id];
-        $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config_defaults', $config, $ctx);
+        // Step 2: Apply filter to modify defaults before reading from app.ini
+        $ctx = [ 'plugin_id' => $this->plugin_id, ];
+        $defaults = Dj_App_Hooks::applyFilter('app.plugins.mailer.config_defaults', $defaults, $ctx);
 
-        // Override with app.ini settings
-        // Try section parser first if method exists (faster if available)
-        if (method_exists($options_obj, 'getSection')) {
-            $section_config = $options_obj->getSection('plugins.djebel-mailer');
+        // Step 3: Get options from app.ini
+        $section_config = $options_obj->getSection('plugins.djebel-mailer');
 
-            if (!empty($section_config) && is_array($section_config)) {
-                // Use section config if available
-                $config = array_merge($config, $section_config);
-            } else {
-                // Fallback to individual key lookups
-                foreach ($config as $key => $default_value) {
-                    $config_value = $options_obj->get('plugins.djebel-mailer.' . $key, $default_value);
-                    $config[$key] = $config_value;
-                }
-            }
-        } else {
-            // getSection not available, use individual key lookups
-            foreach ($config as $key => $default_value) {
-                $config_value = $options_obj->get('plugins.djebel-mailer.' . $key, $default_value);
-                $config[$key] = $config_value;
-            }
-        }
+        // Step 4: Override defaults with app.ini settings
+        $config = array_merge($defaults, $section_config->toArray());
 
-        // Apply filter to allow final configuration modification
-        // This runs after app.ini settings are loaded
+        // Step 5: Apply filter to allow final configuration modification
         $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config', $config, $ctx);
 
         // Get PHPMailer directory and normalize
@@ -238,6 +221,8 @@ class Djebel_Plugin_Mailer
             }
         }
 
+        // Initialize PHPMailer with exceptions enabled (true)
+        // This allows us to catch errors with try/catch instead of checking return values
         $this->mailer = new PHPMailer\PHPMailer\PHPMailer(true);
 
         // Configure SMTP if host is provided
@@ -253,7 +238,14 @@ class Djebel_Plugin_Mailer
             }
 
             if (!empty($config['smtp_secure'])) {
-                $this->mailer->SMTPSecure = $config['smtp_secure']; // 'tls' or 'ssl'
+                $secure = strtolower($config['smtp_secure']);
+
+                // Only accept valid values (tls or ssl)
+                if (!in_array($secure, ['tls', 'ssl'])) {
+                    throw new Exception('Invalid smtp_secure value. Must be "tls" or "ssl"');
+                }
+
+                $this->mailer->SMTPSecure = $secure;
             }
 
             // Debug mode
@@ -296,7 +288,7 @@ class Djebel_Plugin_Mailer
         $this->config = $config;
 
         // Allow external configuration via filter
-        $ctx = ['plugin_id' => $this->plugin_id];
+        $ctx = [ 'plugin_id' => $this->plugin_id, ];
         $this->mailer = Dj_App_Hooks::applyFilter('app.plugins.mailer.configure_mailer', $this->mailer, $ctx);
     }
 
@@ -310,12 +302,12 @@ class Djebel_Plugin_Mailer
         // Get From address from params or config
         $from = !empty($params['from']) ? $params['from'] : '';
 
-        if (empty($from) && !empty($this->config['default_from'])) {
-            $from = $this->config['default_from'];
+        if (empty($from) && !empty($this->config['from_email'])) {
+            $from = $this->config['from_email'];
         }
 
         // Apply filter to allow modification/override
-        $ctx = ['params' => $params];
+        $ctx = [ 'params' => $params, ];
         $from = Dj_App_Hooks::applyFilter('app.plugins.mailer.from', $from, $ctx);
 
         // Validate after filter
@@ -326,8 +318,8 @@ class Djebel_Plugin_Mailer
         // Get From name from params or config
         $from_name = !empty($params['from_name']) ? $params['from_name'] : '';
 
-        if (empty($from_name) && !empty($this->config['default_from_name'])) {
-            $from_name = $this->config['default_from_name'];
+        if (empty($from_name) && !empty($this->config['from_name'])) {
+            $from_name = $this->config['from_name'];
         }
 
         // Apply filter to allow modification/override
@@ -338,6 +330,7 @@ class Djebel_Plugin_Mailer
         // Configure Reply-To if provided
         if (!empty($params['reply_to'])) {
             $reply_to_name = !empty($params['reply_to_name']) ? $params['reply_to_name'] : '';
+
             $this->mailer->addReplyTo($params['reply_to'], $reply_to_name);
         }
     }
@@ -354,12 +347,17 @@ class Djebel_Plugin_Mailer
 
         if (is_string($to)) {
             $this->mailer->addAddress($to);
+
         } elseif (is_array($to)) {
+
             foreach ($to as $recipient) {
+
                 if (is_string($recipient)) {
                     $this->mailer->addAddress($recipient);
+
                 } elseif (is_array($recipient) && !empty($recipient['email'])) {
                     $name = !empty($recipient['name']) ? $recipient['name'] : '';
+
                     $this->mailer->addAddress($recipient['email'], $name);
                 }
             }
@@ -367,7 +365,8 @@ class Djebel_Plugin_Mailer
 
         // Add CC recipients
         if (!empty($params['cc'])) {
-            $cc = is_array($params['cc']) ? $params['cc'] : [$params['cc']];
+            $cc = is_array($params['cc']) ? $params['cc'] : [ $params['cc'], ];
+
             foreach ($cc as $cc_email) {
                 $this->mailer->addCC($cc_email);
             }
@@ -375,7 +374,8 @@ class Djebel_Plugin_Mailer
 
         // Add BCC recipients
         if (!empty($params['bcc'])) {
-            $bcc = is_array($params['bcc']) ? $params['bcc'] : [$params['bcc']];
+            $bcc = is_array($params['bcc']) ? $params['bcc'] : [ $params['bcc'], ];
+
             foreach ($bcc as $bcc_email) {
                 $this->mailer->addBCC($bcc_email);
             }
