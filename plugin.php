@@ -195,14 +195,22 @@ class Djebel_Plugin_Mailer
         $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config_defaults', $config, $ctx);
 
         // Override with app.ini settings
-        // Try section parser first (faster if available)
-        $section_config = $options_obj->getSection('plugins.djebel-mailer');
+        // Try section parser first if method exists (faster if available)
+        if (method_exists($options_obj, 'getSection')) {
+            $section_config = $options_obj->getSection('plugins.djebel-mailer');
 
-        if (!empty($section_config) && is_array($section_config)) {
-            // Use section config if available
-            $config = array_merge($config, $section_config);
+            if (!empty($section_config) && is_array($section_config)) {
+                // Use section config if available
+                $config = array_merge($config, $section_config);
+            } else {
+                // Fallback to individual key lookups
+                foreach ($config as $key => $default_value) {
+                    $config_value = $options_obj->get('plugins.djebel-mailer.' . $key, $default_value);
+                    $config[$key] = $config_value;
+                }
+            }
         } else {
-            // Fallback to individual key lookups
+            // getSection not available, use individual key lookups
             foreach ($config as $key => $default_value) {
                 $config_value = $options_obj->get('plugins.djebel-mailer.' . $key, $default_value);
                 $config[$key] = $config_value;
