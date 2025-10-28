@@ -219,23 +219,36 @@ class Djebel_Plugin_Mailer
 
         // Configure DKIM signing if enabled
         $dkim_domain = $options_obj->get('plugins.djebel-mailer.dkim_domain', '');
-        $dkim_private_key = $options_obj->get('plugins.djebel-mailer.dkim_private_key', '');
         $dkim_selector = $options_obj->get('plugins.djebel-mailer.dkim_selector', '');
 
-        if (!empty($dkim_domain) && !empty($dkim_private_key) && !empty($dkim_selector)) {
-            $this->mailer->DKIM_domain = $dkim_domain;
-            $this->mailer->DKIM_private = $dkim_private_key;
-            $this->mailer->DKIM_selector = $dkim_selector;
+        // Support both file path and key content
+        $dkim_private_key = $options_obj->get('plugins.djebel-mailer.dkim_private_key', '');
+        $dkim_private_string = $options_obj->get('plugins.djebel-mailer.dkim_private_string', '');
 
-            // Optional DKIM settings
-            $dkim_passphrase = $options_obj->get('plugins.djebel-mailer.dkim_passphrase', '');
-            if (!empty($dkim_passphrase)) {
-                $this->mailer->DKIM_passphrase = $dkim_passphrase;
-            }
+        if (!empty($dkim_domain) && !empty($dkim_selector)) {
+            $has_key = !empty($dkim_private_key) || !empty($dkim_private_string);
 
-            $dkim_identity = $options_obj->get('plugins.djebel-mailer.dkim_identity', '');
-            if (!empty($dkim_identity)) {
-                $this->mailer->DKIM_identity = $dkim_identity;
+            if ($has_key) {
+                $this->mailer->DKIM_domain = $dkim_domain;
+                $this->mailer->DKIM_selector = $dkim_selector;
+
+                // Use string if provided (takes precedence), otherwise use file path
+                if (!empty($dkim_private_string)) {
+                    $this->mailer->DKIM_private_string = $dkim_private_string;
+                } else {
+                    $this->mailer->DKIM_private = $dkim_private_key;
+                }
+
+                // Optional DKIM settings
+                $dkim_passphrase = $options_obj->get('plugins.djebel-mailer.dkim_passphrase', '');
+                if (!empty($dkim_passphrase)) {
+                    $this->mailer->DKIM_passphrase = $dkim_passphrase;
+                }
+
+                $dkim_identity = $options_obj->get('plugins.djebel-mailer.dkim_identity', '');
+                if (!empty($dkim_identity)) {
+                    $this->mailer->DKIM_identity = $dkim_identity;
+                }
             }
         }
 

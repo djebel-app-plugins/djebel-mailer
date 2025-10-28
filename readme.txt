@@ -77,10 +77,18 @@ smtp_debug = 0
 ; DKIM Signing (optional, for email authentication)
 dkim_domain = example.com
 dkim_selector = default
+
+; Use either dkim_private_key (file path) OR dkim_private_string (key content)
 dkim_private_key = /path/to/private.key
+; dkim_private_string = "-----BEGIN RSA PRIVATE KEY-----\nMIIE..."
+
+; Optional DKIM settings
 dkim_passphrase =
-dkim_identity =
+dkim_identity = sender@example.com
 ```
+
+**DKIM Note:** You can provide the private key either as a file path (`dkim_private_key`) or as the actual key content (`dkim_private_string`). If both are provided, `dkim_private_string` takes precedence.
+
 
 == Available Filters ==
 
