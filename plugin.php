@@ -32,6 +32,8 @@ Dj_App_Hooks::addFilter('app.plugins.mailer.send_email', [$obj, 'sendEmail']);
  * - app.plugins.mailer.send_email - Send email with parameters
  *
  * Extension Points (filters):
+ * - app.plugins.mailer.config_defaults - Modify default config before app.ini is read
+ * - app.plugins.mailer.config - Modify final config after app.ini is read
  * - app.plugins.mailer.mail_params - Modify mail parameters before sending
  * - app.plugins.mailer.configure_mailer - Configure PHPMailer instance
  * - app.plugins.mailer.default_from - Set default From address
@@ -61,6 +63,7 @@ class Djebel_Plugin_Mailer
 {
     private $mailer = null;
     private $plugin_id = 'djebel-mailer';
+    private $config = [];
 
     /**
      * Send email using PHPMailer
@@ -165,14 +168,56 @@ class Djebel_Plugin_Mailer
         // Get configuration from app settings
         $options_obj = Dj_App_Options::getInstance();
 
-        // Get PHPMailer directory from config, default to bundled version
-        $default_phpmailer_dir = __DIR__ . '/shared/phpmailer-6.9.1';
-        $phpmailer_dir = $options_obj->get('plugins.djebel-mailer.phpmailer_dir', $default_phpmailer_dir);
-        $phpmailer_dir = Dj_App_Util::removeSlash($phpmailer_dir);
+        // Build configuration array with defaults
+        $config = [
+            'phpmailer_dir' => __DIR__ . '/shared/phpmailer-6.9.1',
+            'smtp_host' => '',
+            'smtp_port' => 25,
+            'smtp_auth' => false,
+            'smtp_username' => '',
+            'smtp_password' => '',
+            'smtp_secure' => '',
+            'smtp_debug' => 0,
+            'charset' => 'UTF-8',
+            'default_from' => '',
+            'default_from_name' => '',
+            'dkim_domain' => '',
+            'dkim_selector' => '',
+            'dkim_private_key' => '',
+            'dkim_private_string' => '',
+            'dkim_passphrase' => '',
+            'dkim_identity' => '',
+        ];
+
+        // Apply filter to modify defaults before reading from app.ini
+        // This allows complete config override via filter
+        $ctx = ['plugin_id' => $this->plugin_id];
+        $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config_defaults', $config, $ctx);
+
+        // Override with app.ini settings
+        // Try section parser first (faster if available)
+        $section_config = $options_obj->getSection('plugins.djebel-mailer');
+
+        if (!empty($section_config) && is_array($section_config)) {
+            // Use section config if available
+            $config = array_merge($config, $section_config);
+        } else {
+            // Fallback to individual key lookups
+            foreach ($config as $key => $default_value) {
+                $config_value = $options_obj->get('plugins.djebel-mailer.' . $key, $default_value);
+                $config[$key] = $config_value;
+            }
+        }
+
+        // Apply filter to allow final configuration modification
+        // This runs after app.ini settings are loaded
+        $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config', $config, $ctx);
+
+        // Get PHPMailer directory and normalize
+        $phpmailer_dir = Dj_App_Util::removeSlash($config['phpmailer_dir']);
 
         // Check if SMTP is configured
-        $smtp_host = $options_obj->get('plugins.djebel-mailer.smtp_host', '');
-        $use_smtp = !empty($smtp_host);
+        $use_smtp = !empty($config['smtp_host']);
 
         // Load PHPMailer library
         if (!class_exists('PHPMailer\PHPMailer\PHPMailer')) {
@@ -190,67 +235,57 @@ class Djebel_Plugin_Mailer
         // Configure SMTP if host is provided
         if ($use_smtp) {
             $this->mailer->isSMTP();
-            $this->mailer->Host = $smtp_host;
-            $this->mailer->Port = $options_obj->get('plugins.djebel-mailer.smtp_port', 25);
+            $this->mailer->Host = $config['smtp_host'];
+            $this->mailer->Port = $config['smtp_port'];
 
-            $smtp_auth = $options_obj->isEnabled('plugins.djebel-mailer.smtp_auth');
-            if ($smtp_auth) {
+            if (!empty($config['smtp_auth'])) {
                 $this->mailer->SMTPAuth = true;
-                $this->mailer->Username = $options_obj->get('plugins.djebel-mailer.smtp_username', '');
-                $this->mailer->Password = $options_obj->get('plugins.djebel-mailer.smtp_password', '');
+                $this->mailer->Username = $config['smtp_username'];
+                $this->mailer->Password = $config['smtp_password'];
             }
 
-            $smtp_secure = $options_obj->get('plugins.djebel-mailer.smtp_secure', '');
-            if (!empty($smtp_secure)) {
-                $this->mailer->SMTPSecure = $smtp_secure; // 'tls' or 'ssl'
+            if (!empty($config['smtp_secure'])) {
+                $this->mailer->SMTPSecure = $config['smtp_secure']; // 'tls' or 'ssl'
             }
 
             // Debug mode
-            $smtp_debug = $options_obj->get('plugins.djebel-mailer.smtp_debug', 0);
-            $this->mailer->SMTPDebug = (int) $smtp_debug;
+            $this->mailer->SMTPDebug = (int) $config['smtp_debug'];
         } else {
             // Use PHP mail() function
             $this->mailer->isMail();
         }
 
         // Set charset
-        $charset = $options_obj->get('plugins.djebel-mailer.charset', 'UTF-8');
-        $this->mailer->CharSet = $charset;
+        $this->mailer->CharSet = $config['charset'];
 
         // Configure DKIM signing if enabled
-        $dkim_domain = $options_obj->get('plugins.djebel-mailer.dkim_domain', '');
-        $dkim_selector = $options_obj->get('plugins.djebel-mailer.dkim_selector', '');
-
-        // Support both file path and key content
-        $dkim_private_key = $options_obj->get('plugins.djebel-mailer.dkim_private_key', '');
-        $dkim_private_string = $options_obj->get('plugins.djebel-mailer.dkim_private_string', '');
-
-        if (!empty($dkim_domain) && !empty($dkim_selector)) {
-            $has_key = !empty($dkim_private_key) || !empty($dkim_private_string);
+        if (!empty($config['dkim_domain']) && !empty($config['dkim_selector'])) {
+            $has_key = !empty($config['dkim_private_key']) || !empty($config['dkim_private_string']);
 
             if ($has_key) {
-                $this->mailer->DKIM_domain = $dkim_domain;
-                $this->mailer->DKIM_selector = $dkim_selector;
+                $this->mailer->DKIM_domain = $config['dkim_domain'];
+                $this->mailer->DKIM_selector = $config['dkim_selector'];
 
                 // Use string if provided (takes precedence), otherwise use file path
-                if (!empty($dkim_private_string)) {
-                    $this->mailer->DKIM_private_string = $dkim_private_string;
+                if (!empty($config['dkim_private_string'])) {
+                    $this->mailer->DKIM_private_string = $config['dkim_private_string'];
                 } else {
-                    $this->mailer->DKIM_private = $dkim_private_key;
+                    $this->mailer->DKIM_private = $config['dkim_private_key'];
                 }
 
                 // Optional DKIM settings
-                $dkim_passphrase = $options_obj->get('plugins.djebel-mailer.dkim_passphrase', '');
-                if (!empty($dkim_passphrase)) {
-                    $this->mailer->DKIM_passphrase = $dkim_passphrase;
+                if (!empty($config['dkim_passphrase'])) {
+                    $this->mailer->DKIM_passphrase = $config['dkim_passphrase'];
                 }
 
-                $dkim_identity = $options_obj->get('plugins.djebel-mailer.dkim_identity', '');
-                if (!empty($dkim_identity)) {
-                    $this->mailer->DKIM_identity = $dkim_identity;
+                if (!empty($config['dkim_identity'])) {
+                    $this->mailer->DKIM_identity = $config['dkim_identity'];
                 }
             }
         }
+
+        // Store config for later use (e.g., in configureSender)
+        $this->config = $config;
 
         // Allow external configuration via filter
         $ctx = ['plugin_id' => $this->plugin_id];
@@ -264,13 +299,11 @@ class Djebel_Plugin_Mailer
      */
     private function configureSender($params)
     {
-        $options_obj = Dj_App_Options::getInstance();
-
         // Get From address (params > config > filter)
         $from = !empty($params['from']) ? $params['from'] : '';
 
-        if (empty($from)) {
-            $from = $options_obj->get('plugins.djebel-mailer.default_from', '');
+        if (empty($from) && !empty($this->config['default_from'])) {
+            $from = $this->config['default_from'];
         }
 
         if (empty($from)) {
@@ -285,8 +318,8 @@ class Djebel_Plugin_Mailer
         // Get From name (params > config > filter)
         $from_name = !empty($params['from_name']) ? $params['from_name'] : '';
 
-        if (empty($from_name)) {
-            $from_name = $options_obj->get('plugins.djebel-mailer.default_from_name', '');
+        if (empty($from_name) && !empty($this->config['default_from_name'])) {
+            $from_name = $this->config['default_from_name'];
         }
 
         if (empty($from_name)) {

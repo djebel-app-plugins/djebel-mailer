@@ -93,6 +93,8 @@ dkim_identity = sender@example.com
 == Available Filters ==
 
 * `app.plugins.mailer.send_email` - Main filter for sending emails
+* `app.plugins.mailer.config_defaults` - Modify default config before app.ini is read
+* `app.plugins.mailer.config` - Modify final config after app.ini is read
 * `app.plugins.mailer.mail_params` - Modify email parameters before sending
 * `app.plugins.mailer.configure_mailer` - Configure PHPMailer instance
 * `app.plugins.mailer.default_from` - Set default From address
@@ -103,17 +105,62 @@ dkim_identity = sender@example.com
 * `app.plugins.mailer.before_send` - Fired before sending email
 * `app.plugins.mailer.after_send` - Fired after sending (includes success/error status)
 
-== Extension Example ==
+== Extension Examples ==
+
+**Configure via filter (no app.ini needed):**
 
 ```php
-// Modify email parameters
+// Set all config via filter
+Dj_App_Hooks::addFilter('app.plugins.mailer.config_defaults', function($config, $ctx) {
+    $config['smtp_host'] = 'smtp.gmail.com';
+    $config['smtp_port'] = 587;
+    $config['smtp_auth'] = true;
+    $config['smtp_username'] = 'your-email@gmail.com';
+    $config['smtp_password'] = 'your-app-password';
+    $config['smtp_secure'] = 'tls';
+    $config['default_from'] = 'noreply@example.com';
+    $config['default_from_name'] = 'My App';
+    return $config;
+});
+```
+
+**Override config after app.ini is read:**
+
+```php
+// Override specific settings
+Dj_App_Hooks::addFilter('app.plugins.mailer.config', function($config, $ctx) {
+    // Use different SMTP host in development
+    if (DJ_ENV === 'development') {
+        $config['smtp_host'] = 'localhost';
+        $config['smtp_port'] = 1025; // MailHog
+    }
+    return $config;
+});
+```
+
+**Use custom PHPMailer directory:**
+
+```php
+Dj_App_Hooks::addFilter('app.plugins.mailer.config', function($config, $ctx) {
+    // Use system-wide PHPMailer installation
+    $config['phpmailer_dir'] = '/usr/share/php/PHPMailer';
+    return $config;
+});
+```
+
+**Modify email parameters:**
+
+```php
+// Force all emails to use specific From address
 Dj_App_Hooks::addFilter('app.plugins.mailer.mail_params', function($params, $ctx) {
-    // Force all emails to use specific From address
     $params['from'] = 'override@example.com';
     return $params;
 });
+```
 
-// Log all sent emails
+**Log all sent emails:**
+
+```php
 Dj_App_Hooks::addAction('app.plugins.mailer.after_send', function($result, $ctx) {
     if ($ctx['success']) {
         error_log('Email sent to: ' . print_r($ctx['params']['to'], true));
