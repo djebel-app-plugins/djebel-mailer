@@ -97,8 +97,8 @@ dkim_identity = sender@example.com
 * `app.plugins.mailer.config` - Modify final config after app.ini is read
 * `app.plugins.mailer.mail_params` - Modify email parameters before sending
 * `app.plugins.mailer.configure_mailer` - Configure PHPMailer instance
-* `app.plugins.mailer.default_from` - Set default From address
-* `app.plugins.mailer.default_from_name` - Set default From name
+* `app.plugins.mailer.from` - Modify From email address before sending
+* `app.plugins.mailer.from_name` - Modify From name before sending
 
 == Available Actions ==
 

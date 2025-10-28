@@ -36,8 +36,8 @@ Dj_App_Hooks::addFilter('app.plugins.mailer.send_email', [$obj, 'sendEmail']);
  * - app.plugins.mailer.config - Modify final config after app.ini is read
  * - app.plugins.mailer.mail_params - Modify mail parameters before sending
  * - app.plugins.mailer.configure_mailer - Configure PHPMailer instance
- * - app.plugins.mailer.default_from - Set default From address
- * - app.plugins.mailer.default_from_name - Set default From name
+ * - app.plugins.mailer.from - Modify From email address before sending
+ * - app.plugins.mailer.from_name - Modify From name before sending
  *
  * Extension Points (actions):
  * - app.plugins.mailer.before_send - Fired before sending email
@@ -77,7 +77,11 @@ class Djebel_Plugin_Mailer
         $res_obj = new Dj_App_Result();
 
         try {
-            // Validate required parameters
+            // Apply filter to modify parameters before validation
+            $ctx = ['plugin_id' => $this->plugin_id];
+            $params = Dj_App_Hooks::applyFilter('app.plugins.mailer.mail_params', $params, $ctx);
+
+            // Validate required parameters after filter
             if (empty($params['to'])) {
                 throw new Exception('Recipient email address is required');
             }
@@ -89,10 +93,6 @@ class Djebel_Plugin_Mailer
             if (empty($params['body'])) {
                 throw new Exception('Email body is required');
             }
-
-            // Apply filter to modify parameters before processing
-            $ctx = ['plugin_id' => $this->plugin_id];
-            $params = Dj_App_Hooks::applyFilter('app.plugins.mailer.mail_params', $params, $ctx);
 
             // Initialize PHPMailer
             $this->initMailer();
@@ -299,33 +299,31 @@ class Djebel_Plugin_Mailer
      */
     private function configureSender($params)
     {
-        // Get From address (params > config > filter)
+        // Get From address from params or config
         $from = !empty($params['from']) ? $params['from'] : '';
 
         if (empty($from) && !empty($this->config['default_from'])) {
             $from = $this->config['default_from'];
         }
 
-        if (empty($from)) {
-            $ctx = ['params' => $params];
-            $from = Dj_App_Hooks::applyFilter('app.plugins.mailer.default_from', '', $ctx);
-        }
+        // Apply filter to allow modification/override
+        $ctx = ['params' => $params];
+        $from = Dj_App_Hooks::applyFilter('app.plugins.mailer.from', $from, $ctx);
 
+        // Validate after filter
         if (empty($from)) {
             throw new Exception('From email address is required');
         }
 
-        // Get From name (params > config > filter)
+        // Get From name from params or config
         $from_name = !empty($params['from_name']) ? $params['from_name'] : '';
 
         if (empty($from_name) && !empty($this->config['default_from_name'])) {
             $from_name = $this->config['default_from_name'];
         }
 
-        if (empty($from_name)) {
-            $ctx = ['params' => $params];
-            $from_name = Dj_App_Hooks::applyFilter('app.plugins.mailer.default_from_name', '', $ctx);
-        }
+        // Apply filter to allow modification/override
+        $from_name = Dj_App_Hooks::applyFilter('app.plugins.mailer.from_name', $from_name, $ctx);
 
         $this->mailer->setFrom($from, $from_name);
 
