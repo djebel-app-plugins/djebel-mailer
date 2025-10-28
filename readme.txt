@@ -107,67 +107,130 @@ dkim_identity = sender@example.com
 
 == Extension Examples ==
 
+**IMPORTANT:** Djebel uses array-style callbacks `[$obj, 'methodName']`. Do NOT use closures/anonymous functions.
+
 **Configure via filter (no app.ini needed):**
 
+Create a plugin or add to your site's init:
+
 ```php
-// Set all config via filter
-Dj_App_Hooks::addFilter('app.plugins.mailer.config_defaults', function($config, $ctx) {
-    $config['smtp_host'] = 'smtp.gmail.com';
-    $config['smtp_port'] = 587;
-    $config['smtp_auth'] = true;
-    $config['smtp_username'] = 'your-email@gmail.com';
-    $config['smtp_password'] = 'your-app-password';
-    $config['smtp_secure'] = 'tls';
-    $config['default_from'] = 'noreply@example.com';
-    $config['default_from_name'] = 'My App';
-    return $config;
-});
+class My_Mailer_Config
+{
+    public static function getInstance()
+    {
+        static $instance = null;
+
+        if (is_null($instance)) {
+            $instance = new static();
+        }
+
+        return $instance;
+    }
+
+    public function setupHooks()
+    {
+        Dj_App_Hooks::addFilter('app.plugins.mailer.config_defaults', [$this, 'configureMailer']);
+    }
+
+    public function configureMailer($config, $ctx)
+    {
+        $config['smtp_host'] = 'smtp.gmail.com';
+        $config['smtp_port'] = 587;
+        $config['smtp_auth'] = true;
+        $config['smtp_username'] = 'your-email@gmail.com';
+        $config['smtp_password'] = 'your-app-password';
+        $config['smtp_secure'] = 'tls';
+        $config['default_from'] = 'noreply@example.com';
+        $config['default_from_name'] = 'My App';
+
+        return $config;
+    }
+}
+
+$mailer_config_obj = My_Mailer_Config::getInstance();
+$mailer_config_obj->setupHooks();
 ```
 
 **Override config after app.ini is read:**
 
 ```php
-// Override specific settings
-Dj_App_Hooks::addFilter('app.plugins.mailer.config', function($config, $ctx) {
-    // Use different SMTP host in development
-    if (DJ_ENV === 'development') {
-        $config['smtp_host'] = 'localhost';
-        $config['smtp_port'] = 1025; // MailHog
+class My_Mailer_Override
+{
+    public static function getInstance()
+    {
+        static $instance = null;
+
+        if (is_null($instance)) {
+            $instance = new static();
+        }
+
+        return $instance;
     }
-    return $config;
-});
-```
 
-**Use custom PHPMailer directory:**
+    public function setupHooks()
+    {
+        Dj_App_Hooks::addFilter('app.plugins.mailer.config', [$this, 'overrideConfig']);
+    }
 
-```php
-Dj_App_Hooks::addFilter('app.plugins.mailer.config', function($config, $ctx) {
-    // Use system-wide PHPMailer installation
-    $config['phpmailer_dir'] = '/usr/share/php/PHPMailer';
-    return $config;
-});
+    public function overrideConfig($config, $ctx)
+    {
+        // Use different SMTP host in development
+        if (DJ_ENV === 'development') {
+            $config['smtp_host'] = 'localhost';
+            $config['smtp_port'] = 1025; // MailHog
+        }
+
+        return $config;
+    }
+}
+
+$mailer_override_obj = My_Mailer_Override::getInstance();
+$mailer_override_obj->setupHooks();
 ```
 
 **Modify email parameters:**
 
 ```php
-// Force all emails to use specific From address
-Dj_App_Hooks::addFilter('app.plugins.mailer.mail_params', function($params, $ctx) {
-    $params['from'] = 'override@example.com';
-    return $params;
-});
-```
+class My_Email_Modifier
+{
+    public static function getInstance()
+    {
+        static $instance = null;
 
-**Log all sent emails:**
+        if (is_null($instance)) {
+            $instance = new static();
+        }
 
-```php
-Dj_App_Hooks::addAction('app.plugins.mailer.after_send', function($result, $ctx) {
-    if ($ctx['success']) {
-        error_log('Email sent to: ' . print_r($ctx['params']['to'], true));
-    } else {
-        error_log('Email failed: ' . $ctx['error']);
+        return $instance;
     }
-});
+
+    public function setupHooks()
+    {
+        Dj_App_Hooks::addFilter('app.plugins.mailer.mail_params', [$this, 'modifyParams']);
+        Dj_App_Hooks::addAction('app.plugins.mailer.after_send', [$this, 'logEmail']);
+    }
+
+    public function modifyParams($params, $ctx)
+    {
+        // Force all emails to use specific From address
+        $params['from'] = 'override@example.com';
+
+        return $params;
+    }
+
+    public function logEmail($result, $ctx)
+    {
+        if ($ctx['success']) {
+            $to_email = print_r($ctx['params']['to'], true);
+            error_log('Email sent to: ' . $to_email);
+        } else {
+            error_log('Email failed: ' . $ctx['error']);
+        }
+    }
+}
+
+$email_modifier_obj = My_Email_Modifier::getInstance();
+$email_modifier_obj->setupHooks();
 ```
 
 == Email Parameters ==
