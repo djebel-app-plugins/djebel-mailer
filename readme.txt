@@ -51,40 +51,39 @@ if ($result->isSuccess()) {
 Add to your app.ini file:
 
 ```ini
+[plugins]
 ; Use SMTP
-[plugins.djebel-mailer]
-use_smtp = 1
-smtp_host = smtp.example.com
-smtp_port = 587
-smtp_auth = 1
-smtp_username = your-username
-smtp_password = your-password
-smtp_secure = tls
+djebel-mailer.smtp_host = smtp.example.com
+djebel-mailer.smtp_port = 587
+djebel-mailer.smtp_auth = 1
+djebel-mailer.smtp_username = your-username
+djebel-mailer.smtp_password = your-password
+djebel-mailer.smtp_secure = tls
 
 ; Default sender
-default_from = noreply@example.com
-default_from_name = My Site
+djebel-mailer.from_email = noreply@example.com
+djebel-mailer.from_name = My Site
 
 ; Custom PHPMailer directory (optional)
-phpmailer_dir = /path/to/custom/phpmailer
+djebel-mailer.phpmailer_dir = /path/to/custom/phpmailer
 
 ; Charset
-charset = UTF-8
+djebel-mailer.charset = UTF-8
 
 ; Debug (0=off, 1=client, 2=server)
-smtp_debug = 0
+djebel-mailer.smtp_debug = 0
 
 ; DKIM Signing (optional, for email authentication)
-dkim_domain = example.com
-dkim_selector = default
+djebel-mailer.dkim_domain = example.com
+djebel-mailer.dkim_selector = default
 
 ; Use either dkim_private_key (file path) OR dkim_private_string (key content)
-dkim_private_key = /path/to/private.key
-; dkim_private_string = "-----BEGIN RSA PRIVATE KEY-----\nMIIE..."
+djebel-mailer.dkim_private_key = /path/to/private.key
+; djebel-mailer.dkim_private_string = "-----BEGIN RSA PRIVATE KEY-----\nMIIE..."
 
 ; Optional DKIM settings
-dkim_passphrase =
-dkim_identity = sender@example.com
+djebel-mailer.dkim_passphrase =
+djebel-mailer.dkim_identity = sender@example.com
 ```
 
 **DKIM Note:** You can provide the private key either as a file path (`dkim_private_key`) or as the actual key content (`dkim_private_string`). If both are provided, `dkim_private_string` takes precedence.
@@ -140,8 +139,8 @@ class My_Mailer_Config
         $config['smtp_username'] = 'your-email@gmail.com';
         $config['smtp_password'] = 'your-app-password';
         $config['smtp_secure'] = 'tls';
-        $config['default_from'] = 'noreply@example.com';
-        $config['default_from_name'] = 'My App';
+        $config['from_email'] = 'noreply@example.com';
+        $config['from_name'] = 'My App';
 
         return $config;
     }
