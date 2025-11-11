@@ -32,8 +32,7 @@ Dj_App_Hooks::addFilter('app.plugins.mailer.send_email', [$obj, 'sendEmail']);
  * - app.plugins.mailer.send_email - Send email with parameters
  *
  * Extension Points (filters):
- * - app.plugins.mailer.config_defaults - Modify default config before app.ini is read
- * - app.plugins.mailer.config - Modify final config after app.ini is read
+ * - app.plugins.mailer.config - Modify final config (defaults merged with app.ini)
  * - app.plugins.mailer.mail_params - Modify mail parameters before sending
  * - app.plugins.mailer.configure_mailer - Configure PHPMailer instance
  * - app.plugins.mailer.from - Modify From email address before sending
@@ -170,7 +169,7 @@ class Djebel_Plugin_Mailer
         // Get configuration from app settings
         $options_obj = Dj_App_Options::getInstance();
 
-        // Step 1: Set defaults
+        // Set defaults
         $defaults = [
             'phpmailer_dir' => __DIR__ . '/shared/phpmailer-6.9.1',
             'smtp_host' => '',
@@ -191,17 +190,14 @@ class Djebel_Plugin_Mailer
             'dkim_identity' => '',
         ];
 
-        // Step 2: Apply filter to modify defaults before reading from app.ini
-        $ctx = [ 'plugin_id' => $this->plugin_id, ];
-        $defaults = Dj_App_Hooks::applyFilter('app.plugins.mailer.config_defaults', $defaults, $ctx);
-
-        // Step 3: Get options from app.ini
+        // Get options from app.ini
         $section_config = $options_obj->getSection('plugins.djebel-mailer');
 
-        // Step 4: Override defaults with app.ini settings
+        // Merge defaults with app.ini settings
         $config = array_merge($defaults, $section_config->toArray());
 
-        // Step 5: Apply filter to allow final configuration modification
+        // Apply filter to modify final configuration
+        $ctx = [ 'plugin_id' => $this->plugin_id, ];
         $config = Dj_App_Hooks::applyFilter('app.plugins.mailer.config', $config, $ctx);
 
         // Get PHPMailer directory and normalize
