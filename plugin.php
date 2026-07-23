@@ -182,6 +182,8 @@ class Djebel_Plugin_Mailer
             'charset' => 'UTF-8',
             'from_email' => '',
             'from_name' => '',
+            'reply_to' => '',
+            'reply_to_name' => '',
             'dkim_domain' => '',
             'dkim_selector' => '',
             'dkim_private_key' => '',
@@ -323,11 +325,21 @@ class Djebel_Plugin_Mailer
 
         $this->mailer->setFrom($from, $from_name);
 
-        // Configure Reply-To if provided
-        if (!empty($params['reply_to'])) {
-            $reply_to_name = !empty($params['reply_to_name']) ? $params['reply_to_name'] : '';
+        // Configure Reply-To: per-send params win over the app.ini config default
+        $reply_to = empty($params['reply_to']) ? '' : $params['reply_to'];
 
-            $this->mailer->addReplyTo($params['reply_to'], $reply_to_name);
+        if (empty($reply_to) && !empty($this->config['reply_to'])) {
+            $reply_to = $this->config['reply_to'];
+        }
+
+        if (!empty($reply_to)) {
+            $reply_to_name = empty($params['reply_to_name']) ? '' : $params['reply_to_name'];
+
+            if (empty($reply_to_name) && !empty($this->config['reply_to_name'])) {
+                $reply_to_name = $this->config['reply_to_name'];
+            }
+
+            $this->mailer->addReplyTo($reply_to, $reply_to_name);
         }
     }
 
