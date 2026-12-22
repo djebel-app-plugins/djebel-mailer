@@ -101,8 +101,8 @@ djebel-mailer.dkim_identity = sender@example.com
 
 == Available Actions ==
 
-* `app.plugins.mailer.before_send` - Fired before sending email
-* `app.plugins.mailer.after_send` - Fired after sending (includes success/error status)
+* `app.plugins.mailer.before_send` - Fired before sending; `$ctx['params']` holds the email. A listener refuses the send by throwing an Exception
+* `app.plugins.mailer.after_send` - Fired after every send attempt; `$ctx['res_obj']` holds the result and `$ctx['params']` the email
 
 == Extension Examples ==
 
@@ -217,13 +217,15 @@ class My_Email_Modifier
         return $params;
     }
 
-    public function logEmail($result, $ctx)
+    public function logEmail($ctx = [])
     {
-        if ($ctx['success']) {
+        $res_obj = $ctx['res_obj'];
+
+        if ($res_obj->isSuccess()) {
             $to_email = print_r($ctx['params']['to'], true);
             error_log('Email sent to: ' . $to_email);
         } else {
-            error_log('Email failed: ' . $ctx['error']);
+            error_log('Email failed: ' . $res_obj->msg);
         }
     }
 }

@@ -32,15 +32,15 @@ Dj_App_Hooks::addFilter('app.plugins.mailer.send_email', [$obj, 'sendEmail']);
  * - app.plugins.mailer.send_email - Send email with parameters
  *
  * Extension Points (filters):
- * - app.plugins.mailer.config - Modify final config (defaults merged with app.ini)
+ * - app.plugins.mailer.config - Modify final config (defaults merged with the site's settings)
  * - app.plugins.mailer.mail_params - Modify mail parameters before sending
  * - app.plugins.mailer.configure_mailer - Configure PHPMailer instance
  * - app.plugins.mailer.from - Modify From email address before sending
  * - app.plugins.mailer.from_name - Modify From name before sending
  *
  * Extension Points (actions):
- * - app.plugins.mailer.before_send - Fired before sending email
- * - app.plugins.mailer.after_send - Fired after sending (includes success/error status)
+ * - app.plugins.mailer.before_send - Fired before sending email, $ctx carries params
+ * - app.plugins.mailer.after_send - Fired after sending, $ctx carries params and res_obj
  *
  * Usage:
  * $params = [
@@ -127,8 +127,9 @@ class Djebel_Plugin_Mailer
                 }
             }
 
-            // Fire before send action
-            Dj_App_Hooks::doAction('app.plugins.mailer.before_send', $params, $this->mailer);
+            // A listener refuses the send by throwing; the catch below reports it
+            $ctx['params'] = $params;
+            Dj_App_Hooks::doAction('app.plugins.mailer.before_send', $ctx);
 
             // Send email
             $send_result = $this->mailer->send();
@@ -139,19 +140,19 @@ class Djebel_Plugin_Mailer
 
             $res_obj->status(true);
             $res_obj->msg = 'Email sent successfully';
-
-            // Fire after send action (success)
-            $after_ctx = [ 'success' => true, 'params' => $params, ];
-            Dj_App_Hooks::doAction('app.plugins.mailer.after_send', $res_obj, $after_ctx);
-
         } catch (Exception $e) {
             $res_obj->status(false);
             $res_obj->msg = $e->getMessage();
-
-            // Fire after send action (error)
-            $after_ctx = [ 'success' => false, 'params' => $params, 'error' => $e->getMessage(), ];
-            Dj_App_Hooks::doAction('app.plugins.mailer.after_send', $res_obj, $after_ctx);
         }
+
+        // Fired after the try, so a listener that throws can't turn a sent email into a failed one
+        $after_ctx = [
+            'plugin_id' => $this->plugin_id,
+            'params' => $params,
+            'res_obj' => $res_obj,
+        ];
+
+        Dj_App_Hooks::doAction('app.plugins.mailer.after_send', $after_ctx);
 
         return $res_obj;
     }
@@ -192,10 +193,10 @@ class Djebel_Plugin_Mailer
             'dkim_identity' => '',
         ];
 
-        // Get options from app.ini
+        // Get the plugin's settings
         $section_config = $options_obj->getSection('plugins.djebel-mailer');
 
-        // Merge defaults with app.ini settings
+        // Merge defaults with the site's settings
         $config = array_merge($defaults, $section_config->toArray());
 
         // Apply filter to modify final configuration
@@ -298,7 +299,7 @@ class Djebel_Plugin_Mailer
     private function configureSender($params)
     {
         // Get From address from params or config
-        $from = !empty($params['from']) ? $params['from'] : '';
+        $from = empty($params['from']) ? '' : $params['from'];
 
         if (empty($from) && !empty($this->config['from_email'])) {
             $from = $this->config['from_email'];
@@ -314,7 +315,7 @@ class Djebel_Plugin_Mailer
         }
 
         // Get From name from params or config
-        $from_name = !empty($params['from_name']) ? $params['from_name'] : '';
+        $from_name = empty($params['from_name']) ? '' : $params['from_name'];
 
         if (empty($from_name) && !empty($this->config['from_name'])) {
             $from_name = $this->config['from_name'];
@@ -325,7 +326,7 @@ class Djebel_Plugin_Mailer
 
         $this->mailer->setFrom($from, $from_name);
 
-        // Configure Reply-To: per-send params win over the app.ini config default
+        // Configure Reply-To: per-send params win over the site's configured default
         $reply_to = empty($params['reply_to']) ? '' : $params['reply_to'];
 
         if (empty($reply_to) && !empty($this->config['reply_to'])) {
@@ -364,7 +365,7 @@ class Djebel_Plugin_Mailer
                     $this->mailer->addAddress($recipient);
 
                 } elseif (is_array($recipient) && !empty($recipient['email'])) {
-                    $name = !empty($recipient['name']) ? $recipient['name'] : '';
+                    $name = empty($recipient['name']) ? '' : $recipient['name'];
 
                     $this->mailer->addAddress($recipient['email'], $name);
                 }
