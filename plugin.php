@@ -172,7 +172,7 @@ class Djebel_Plugin_Mailer
 
         // Set defaults
         $defaults = [
-            'phpmailer_dir' => __DIR__ . '/shared/phpmailer-6.9.1',
+            'phpmailer_dir' => __DIR__ . '/shared/phpmailer',
             'smtp_host' => '',
             'smtp_port' => 25,
             'smtp_auth' => false,

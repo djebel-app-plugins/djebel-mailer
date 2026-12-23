@@ -10,7 +10,8 @@ Email sending functionality using PHPMailer with filters and actions for extensi
 
 == Description ==
 
-Djebel Mailer provides email sending capabilities using the PHPMailer library (v6.9.1).
+Djebel Mailer provides email sending capabilities using the PHPMailer library, bundled in
+`shared/phpmailer/` (its `VERSION` file names the release).
 The plugin follows the Djebel framework's filter/action pattern for maximum extensibility and separation of concerns.
 
 == Features ==
