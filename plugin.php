@@ -1,20 +1,20 @@
 <?php
 /*
-plugin_name: Djebel Mailer
-plugin_uri: https://djebel.com/plugins/djebel-mailer
-description: Email sending functionality using PHPMailer with filters and actions for extensibility
-version: 1.0.0
-load_priority: 20
-tags: email, mailer, smtp, phpmailer
-stable_version: 1.0.0
-min_php_ver: 7.4
-min_dj_app_ver: 1.0.0
-tested_with_dj_app_ver: 1.0.0
-author_name: Svetoslav Marinov (Slavi)
-company_name: Orbisius
-author_uri: https://orbisius.com
-text_domain: djebel-mailer
-license: gpl2
+dj_plugin_name: Djebel Mailer
+dj_plugin_uri: https://djebel.com/plugins/djebel-mailer
+dj_description: Email sending functionality using PHPMailer with filters and actions for extensibility
+dj_version: 1.0.0
+dj_load_priority: 20
+dj_tags: email, mailer, smtp, phpmailer
+dj_stable_version: 1.0.0
+dj_min_php_ver: 7.4
+dj_min_dj_app_ver: 1.0.0
+dj_tested_with_dj_app_ver: 1.0.0
+dj_author_name: Svetoslav Marinov (Slavi)
+dj_company_name: Orbisius
+dj_author_uri: https://orbisius.com
+dj_text_domain: djebel-mailer
+dj_license: gpl2
 */
 
 $obj = Djebel_Plugin_Mailer::getInstance();
